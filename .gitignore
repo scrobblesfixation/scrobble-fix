@@ -1,0 +1,14 @@
+# secrets
+.env
+
+# your history and the reports made from it
+data/
+reports/
+
+# your own allowlist
+artist_allowlist.txt
+
+# python
+__pycache__/
+*.pyc
+.venv/

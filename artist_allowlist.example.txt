@@ -1,0 +1,18 @@
+# Real artist names that contain ",", "&", "x", "with"... and are NOT merged artists.
+# Copy to artist_allowlist.txt (git-ignored) and add your own; case and accents are ignored.
+Earth, Wind & Fire
+Simon & Garfunkel
+Crosby, Stills, Nash & Young
+Peter, Paul and Mary
+Emerson, Lake & Palmer
+Florence + the Machine
+Hall & Oates
+Mumford & Sons
+Iron & Wine
+Belle & Sebastian
+Echo & the Bunnymen
+Kool & the Gang
+Sly & the Family Stone
+Of Monsters and Men
+AC/DC
+Malcolm X

@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>scrobblesfixation: clean up and complete your Last.fm history</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<meta name="description" content="Remove duplicate plays from Last.fm with the free Scrobble Cleaner, and add your old Spotify plays with their original dates with the Scrobble Importer. Runs on your own computer.">
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1d1c1a; --muted: #5f5b54; --line: #e4e0d8;
+    --card: #ffffff; --accent: #2f6f5e; --accent-soft: #e3efe9; --code: #f2efe8;
+    --warn: #8a5a12; --warn-soft: #f7ecd9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151614; --fg: #ecebe6; --muted: #a29e95; --line: #2c2d29;
+      --card: #1c1d1a; --accent: #7cc4ad; --accent-soft: #1f2f29; --code: #23241f;
+      --warn: #e2b36a; --warn-soft: #2e2618;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  code, pre { font: 0.9em/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; }
+  code { background: var(--code); padding: 0.1em 0.35em; border-radius: 4px; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto; margin: 12px 0; }
+  pre code { background: none; padding: 0; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 22px; }
+
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+  .brand { font-weight: 700; letter-spacing: -0.01em; color: var(--fg); text-decoration: none; }
+  nav a { margin-left: 18px; color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav a:hover { color: var(--fg); }
+
+  .hero { padding: 64px 0 40px; }
+  .hero h1 { font-size: clamp(32px, 5vw, 46px); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 18px; }
+  .hero p.lead { font-size: 19px; color: var(--muted); margin: 0 0 28px; max-width: 620px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 600;
+    text-decoration: none; border: 1px solid var(--accent); font-size: 16px;
+  }
+  .btn.primary { background: var(--accent); color: var(--bg); }
+  .btn.ghost { color: var(--accent); }
+
+  /* A copy of the app window (gui/index.html): same colours, type and layout, so what is
+     shown here is what you get. */
+  .appwin { margin: 40px 0 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg);
+            box-shadow: 0 18px 50px -20px rgba(0,0,0,.28); font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  .appwin .tb { display: flex; align-items: center; gap: 8px; padding: 7px 4px 7px 12px; font-size: 12.5px; color: var(--muted);
+                border-bottom: 1px solid var(--line); background: var(--card); }
+  .appwin .tb img { width: 16px; height: 16px; }
+  .appwin .tb .ctl { margin-left: auto; display: flex; }
+  .appwin .tb .ctl i { width: 40px; text-align: center; font-style: normal; opacity: .7; }
+  .appwin .in { padding: 20px 22px 18px; }
+  .appwin .hd { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .appwin .hd img { width: 30px; height: 30px; }
+  .appwin .hd b { font-size: 19px; letter-spacing: -0.01em; }
+  .appwin .hd span { color: var(--muted); font-size: 12.5px; }
+  .aw { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 12px; }
+  .aw:last-child { margin-bottom: 0; }
+  .aw .sm { color: var(--muted); font-size: 13px; }
+  .aw .pct { font-size: 36px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .aw .meter { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; margin: 12px 0 8px; }
+  .aw .meter i { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
+  .aw .now { display: flex; gap: 10px; margin-top: 10px; }
+  .aw .dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; flex: none; background: #2f6b3a; }
+  @media (prefers-color-scheme: dark) { .aw .dot { background: #8fd19c; } }
+  .aw .btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .aw .b { font-weight: 600; border-radius: 10px; padding: 8px 16px; font-size: 14.5px; box-shadow: inset 0 0 0 1px var(--line); }
+  .aw .b.p { background: var(--accent); color: var(--bg); box-shadow: none; }
+  .aw h4 { margin: 0 0 8px; font-size: 15.5px; }
+  .aw ul.lg { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  .aw ul.lg li { display: grid; grid-template-columns: 62px 1fr; gap: 8px; padding: 3px 0; border-bottom: 1px solid var(--line); }
+  .aw ul.lg li:last-child { border-bottom: 0; }
+  .aw ul.lg li span:first-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .aw ul.lg li span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .aw.step { display: grid; grid-template-columns: 30px 1fr; gap: 12px; padding: 14px 18px; }
+  .aw.step .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px;
+                background: var(--accent); color: var(--bg); }
+  .aw.step .n.a { background: var(--accent-soft); color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+  .aw.step h4 { margin: 2px 0 4px; }
+  .aw .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+  .aw .fact { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+  .aw .fact b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .aw .fact span { color: var(--muted); font-size: 12px; }
+  .appcap { color: var(--muted); font-size: 14px; margin: 10px 2px 0; }
+  .brand { display: inline-flex; align-items: center; gap: 9px; }
+  .brand img { width: 26px; height: 26px; }
+  @media (max-width: 600px) {
+    .appwin .in { padding: 14px; }
+    .aw { padding: 14px; }
+    .aw .pct { font-size: 30px; }
+    .aw .facts { grid-template-columns: 1fr 1fr; }
+    .appwin .hd span { display: none; }
+  }
+
+  section { padding: 44px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 26px; letter-spacing: -0.01em; margin: 0 0 16px; }
+  h3 { font-size: 18px; margin: 26px 0 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 8px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; background: var(--card); }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); margin-bottom: 8px; }
+
+  ol.steps { padding-left: 0; list-style: none; counter-reset: s; margin: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding-left: 44px; margin: 0 0 24px; }
+  ol.steps > li::before {
+    content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  ol.steps h3 { margin: 0 0 4px; }
+  ol.steps p { margin: 0 0 6px; }
+
+  ul.plain { padding-left: 20px; margin: 8px 0; }
+  ul.plain li { margin: 4px 0; }
+  .note { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+  .note strong { color: var(--warn); }
+  details { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details p { margin: 8px 0 0; color: var(--muted); }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 14px; }
+
+  .price { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; margin-top: 8px; }
+  @media (max-width: 640px) { .price { grid-template-columns: 1fr; } }
+  .price .card { padding: 22px 24px; }
+  .price .card.main { border: 2px solid var(--accent); }
+  .amount { font-size: 40px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; margin: 6px 0 4px; }
+  .amount small { font-size: 15px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .price ul { padding-left: 20px; margin: 14px 0 18px; }
+  .price ul li { margin: 5px 0; }
+  .price .card p.fine { font-size: 13.5px; margin-top: 12px; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  @media (max-width: 700px) { .split { grid-template-columns: 1fr; } }
+  .split h3:first-child { margin-top: 0; }
+  /* Grid items default to min-width: auto, so a long code line would widen the page. */
+  .split > div, .grid > *, .price > * { min-width: 0; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .two .card { display: flex; flex-direction: column; align-items: flex-start; padding: 22px 24px; min-width: 0; } .two h2 { font-size: 24px; margin: 4px 0 8px; }
+  .two .card p { font-size: 16px; color: var(--fg); margin: 0 0 10px; } .two .card p.need { font-size: 14.5px; color: var(--muted); } .two .buttons { margin-top: auto; padding-top: 8px; }
+  @media (max-width: 700px) { .two { grid-template-columns: 1fr; } }
+  .btn.disabled { opacity: 0.55; cursor: default; }
+
+  /* Phones: nav wraps under the name, smaller type, the panel scrolls sideways. */
+  @media (max-width: 600px) {
+    body { font-size: 16px; }
+    header.top .wrap { height: auto; flex-wrap: wrap; padding-top: 12px; padding-bottom: 10px; gap: 4px 0; }
+    header.top nav { width: 100%; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+    nav a { margin-left: 0; font-size: 14px; }
+    .hero { padding: 36px 0 28px; }
+    .hero p.lead { font-size: 17px; }
+    .buttons .btn { flex: 1 1 auto; text-align: center; }
+    section { padding: 34px 0; }
+    h2 { font-size: 23px; }
+    .price .card { padding: 18px; }
+    .amount { font-size: 34px; }
+    ol.steps > li { padding-left: 38px; }
+    pre { font-size: 12.5px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="logo.svg" alt="">scrobblesfixation</a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="cleanup.html">Free cleaner</a>
+      <a href="#importer">Importer</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="hero">
+    <h1>Fix your Last.fm history.</h1>
+    <p class="lead">
+      Two tools: one removes duplicate plays, the other adds your old Spotify plays
+      <strong>with their original dates</strong>. Both work in your own browser on your own computer,
+      so your login stays between you and Last.fm.
+    </p>
+    <div class="two">
+      <div class="card">
+        <span class="tag">Free · open source</span>
+        <h2>Scrobble Cleaner</h2>
+        <p>Finds songs that were saved twice and deletes the copies. One always stays. Nothing to download.</p>
+        <p class="need">Any Last.fm account. Fixing artist names and spelling needs Last.fm Pro.</p>
+        <div class="buttons"><a class="btn primary" href="cleanup.html">Clean up my library</a><a class="btn ghost" href="demo.html">Try the demo</a></div>
+      </div>
+      <div class="card">
+        <span class="tag">$10 once</span>
+        <h2>Scrobble Importer</h2>
+        <p>Started scrobbling late? A Windows app that adds the Spotify plays from before your first scrobble.</p>
+        <p class="need">Needs Last.fm Pro while importing, and Windows 10 or 11.</p>
+        <div class="buttons"><a class="btn primary" href="#importer">Get the importer</a><a class="btn ghost" href="#how">How it works</a></div>
+      </div>
+    </div>
+
+    <div class="appwin" aria-label="The importer's window while it imports">
+      <div class="tb"><img src="logo.svg" alt="">Scrobble Importer<span class="ctl" aria-hidden="true"><i>&#8211;</i><i>&#9744;</i><i>&#10005;</i></span></div>
+      <div class="in">
+        <div class="hd"><img src="logo.svg" alt=""><b>Scrobble Importer</b><span>Add your old plays to Last.fm with their real dates</span></div>
+        <div class="aw">
+          <div class="sm">Importing into <b>your-name</b> · Mar 2, 2016 – Jan 19, 2019</div>
+          <div class="pct">63.4 %</div>
+          <div class="meter"><i style="width:63.4%"></i></div>
+          <div class="sm" style="font-size:14px"><b style="color:var(--fg)">5,960</b> of 9,400 added · 3,440 left · about 11 hours more, around Thu 06:00</div>
+          <div class="now"><div class="dot"></div><div><b>Adding plays</b><div class="sm">301 plays an hour · waiting to be checked: 12</div></div></div>
+          <div class="btns"><span class="b">Pause</span><span class="b">Show Last.fm window</span></div>
+        </div>
+        <div class="aw">
+          <h4>Just added</h4>
+          <ul class="lg">
+            <li><span>14:22</span><span>2017-08-03 21:47 Northern Static - Paper Lanterns · Low Tide</span></li>
+            <li><span>14:22</span><span>2017-08-03 21:43 Northern Static - Kettle Bay · Low Tide</span></li>
+            <li><span>14:21</span><span>2017-08-03 21:39 Mira Okafor - Glasshouse · Glasshouse</span></li>
+            <li><span>14:21</span><span>2017-08-03 21:35 The Quiet Hours - Ninety Days · Second Light</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <p class="appcap">The Scrobble Importer while it imports, as you'll see it: it runs on its own, resumes after any stop, and checks every play.</p>
+  </div>
+
+  <section id="what">
+    <h2>What it does</h2>
+    <div class="grid">
+      <div class="card">
+        <span class="tag">Importer · needs Pro</span>
+        <h3>Import Spotify history</h3>
+        <p>Reads Spotify's "Extended streaming history" export, or your own list of plays as a CSV file, and adds every play at the time you actually played it.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Free · open source</span>
+        <h3>Find the mess</h3>
+        <p>Looks through your library for double scrobbles, several artists in one name, and the same artist spelled three ways. Nothing to install.</p>
+      </div>
+      <div class="card">
+        <span class="tag">Free · renaming needs Pro</span>
+        <h3>Clean it up</h3>
+        <p>Deletes duplicates with any Last.fm account. With Last.fm Pro it also fixes artist names and spelling. You see the list first, and every change is checked. <a href="cleanup.html">Get the cleaner</a> or <a href="demo.html">try the demo</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>How the importer works</h2>
+    <p>
+      Last.fm only accepts new scrobbles from the last two weeks, so years-old plays can't be
+      sent the normal way. Pro subscribers, though, can edit a scrobble on the website, and the
+      edit dialog accepts any date. The importer uses that dialog in your logged-in browser:
+      the same request the site sends when you press <em>Save</em>, one play at a time.
+    </p>
+    <ul class="plain">
+      <li><strong>Your own browser, your own session.</strong> It drives your installed Chrome. Your password never goes anywhere but last.fm, and you can log in by hand.</li>
+      <li><strong>Gentle pace.</strong> Roughly one play every 8–10 seconds with regular breaks. That comes to a few hundred an hour, so 10,000 plays take about two days. Leave it running.</li>
+      <li><strong>Nothing sent twice.</strong> Each entry is marked before it is sent and looked up in your library afterwards. If anything is missing or doubled, it stops or fixes it.</li>
+      <li><strong>Stops are safe.</strong> Close the window, lose Wi-Fi, reboot: the next start picks up exactly where it left off.</li>
+      <li><strong>Never solves CAPTCHAs.</strong> If Last.fm asks, its window pops up for you to type it in, or the importer waits it out. The Last.fm window stays out of sight otherwise; one button shows it.</li>
+      <li><strong>No overlap.</strong> Only plays older than your first existing scrobble are imported, so your current history stays as it is.</li>
+    </ul>
+  </section>
+
+  <section id="importer">
+    <h2>Get the importer</h2>
+    <div class="price">
+      <div class="card main">
+        <span class="tag">One-time payment</span>
+        <div class="amount">$10 <small>once, no subscription</small></div>
+        <ul>
+          <li><strong>Full source code</strong>, readable, nothing hidden or obfuscated</li>
+          <li><strong>The app:</strong> one window, drag your Spotify file in, log in to Last.fm, press Start</li>
+          <li>A step-by-step guide, from the Spotify request to the last play</li>
+          <li>A <strong>two-click setup</strong> for Windows, or a zip if you'd rather install nothing</li>
+          <li>On GitHub? Also access to the <strong>private repository</strong>: updates with a <code>git pull</code>, issues and pull requests welcome</li>
+          <li><strong>Free updates</strong> when Last.fm changes something</li>
+          <li>Help by email if you get stuck</li>
+        </ul>
+        <span class="btn primary disabled" aria-disabled="true">Coming soon</span>
+        <p class="fine">Payment and EU VAT are handled by Polar. Right after paying you can download the setup. If you give your GitHub username, you also get an invitation to the repository.</p>
+      </div>
+      <div class="card">
+        <h3>You'll need</h3>
+        <ul>
+          <li>An active <strong>Last.fm Pro</strong> subscription while importing</li>
+          <li>Your Spotify "Extended streaming history" (free, takes Spotify a few days)</li>
+          <li>Windows 10 or 11 with Google Chrome</li>
+          <li>A two-click setup, no administrator rights; Node.js comes with it</li>
+          <li>No terminal, no commands (they are there if you like them)</li>
+        </ul>
+        <p class="fine">Not sure it's for you? Try the free cleaner first.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>Get started</h2>
+    <div class="split">
+      <div>
+        <h3>Free cleaner</h3>
+        <ol class="steps">
+          <li>
+            <h3>Drag a button to your bookmarks bar</h3>
+            <p>It is on the <a href="cleanup.html">cleaner's page</a>. Nothing to download.</p>
+          </li>
+          <li>
+            <h3>Open Last.fm and click it</h3>
+            <p>It looks through your library and shows what it found.</p>
+          </li>
+          <li>
+            <h3>Tick what to fix</h3>
+            <p>It tries 10 plays first, then does the rest and checks every change.</p>
+          </li>
+        </ol>
+        <p><a class="btn ghost" href="demo.html">Try the demo</a></p>
+      </div>
+      <div>
+        <h3>Importer</h3>
+        <ol class="steps">
+          <li>
+            <h3>Ask Spotify for your data</h3>
+            <p>Account → <em>Privacy settings</em> → tick <strong>Extended streaming history</strong>. A few days later you get <code>my_spotify_data.zip</code>. Not on Spotify? A spreadsheet of plays (artist, track, time) saved as CSV works too.</p>
+          </li>
+          <li>
+            <h3>Run the setup</h3>
+            <p>Install, Finish: the app window opens. Closed it by mistake? The desktop shortcut picks the import up where it stopped.</p>
+          </li>
+          <li>
+            <h3>Drag the file in, connect Last.fm</h3>
+            <p>It shows what it found and keeps only what Last.fm would count. You log in to Last.fm yourself, in its own window.</p>
+          </li>
+          <li>
+            <h3>Press Start</h3>
+            <p>Leave the computer on. You can pause and go on later at any time.</p>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="setup-shot">
+    <h2>Before you press Start</h2>
+    <p>The app tells you what it will do: how many plays, from when to when, and how long it takes.</p>
+    <div class="appwin" aria-label="The importer's window before the start">
+      <div class="tb"><img src="logo.svg" alt="">Scrobble Importer<span class="ctl" aria-hidden="true"><i>&#8211;</i><i>&#9744;</i><i>&#10005;</i></span></div>
+      <div class="in">
+        <div class="hd"><img src="logo.svg" alt=""><b>Scrobble Importer</b><span>Add your old plays to Last.fm with their real dates</span></div>
+        <div class="aw step"><div class="n">&#10003;</div><div><h4>Your listening history</h4>
+          <div class="facts"><div class="fact"><b>14,212</b><span>plays found</span></div><div class="fact"><b>Mar 2, 2016</b><span>oldest</span></div><div class="fact"><b>Dec 1, 2026</b><span>newest</span></div></div></div></div>
+        <div class="aw step"><div class="n">&#10003;</div><div><h4>Your Last.fm account</h4>
+          <div class="sm" style="font-size:14px;color:var(--fg)">&#10003; Logged in as <b>your-name</b> · Pro.</div>
+          <div class="sm">Your Last.fm history starts on <b>Jan 19, 2019</b>. Only plays from before that day are added, so nothing is counted twice.</div></div></div>
+        <div class="aw step"><div class="n a">3</div><div><h4>Import</h4>
+          <div class="facts"><div class="fact"><b>9,400</b><span>plays to add</span></div><div class="fact"><b style="font-size:14px">Mar 2, 2016 –<br>Jan 19, 2019</b><span>dates</span></div><div class="fact"><b>about 31 hours</b><span>at about 300 plays an hour</span></div></div>
+          <div class="btns"><span class="b p">Start import</span></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="risks">
+    <h2>Before you buy</h2>
+    <div class="note">
+      <strong>Unofficial.</strong> This is not a Last.fm feature and Last.fm doesn't support it.
+      The website can change and break it at any time. You buy the code as it is, and using it is
+      at your own risk. <strong>There is no guarantee that it will work on your account or your
+      computer</strong>, or that it will keep working: it depends entirely on how Last.fm's website
+      behaves, which nobody outside Last.fm controls. When Last.fm changes something, I'll try to
+      fix it and send the update, but I can't promise it will always be possible.
+    </div>
+    <ul class="plain">
+      <li>Imported plays are normal scrobbles. They count in charts, stats and your total.</li>
+      <li>Once an import is in, removing it means deleting each scrobble again. The free cleanup tool can do that, but think before importing 50,000 plays.</li>
+            <li><strong>No refunds.</strong> You get the whole source code the moment you pay, and it can't be given back. Check the requirements above before you buy.</li>
+    </ul>
+  </section>
+
+  <section id="faq">
+    <h2>FAQ</h2>
+    <details>
+      <summary>Why isn't this a website where I just upload a file?</summary>
+      <p>Because that would mean handing your Last.fm login to a stranger's server. Here nothing leaves your computer except the requests to last.fm itself, made by your own browser.</p>
+    </details>
+    <details>
+      <summary>Why pay for something that runs on my computer?</summary>
+      <p>You pay for the work that went into it and for the updates when Last.fm changes something. The cleanup tools stay free and open source.</p>
+    </details>
+    <details>
+      <summary>Can I read the code before running it?</summary>
+      <p>Yes, all of it. The app is plain JavaScript files. The small setup and the launcher are compiled C#, and their source comes with them. You should read it: it acts on your account.</p>
+    </details>
+    <details>
+      <summary>Windows says "Windows protected your PC". Is that normal?</summary>
+      <p>Yes, for a new app that isn't signed yet. Click <em>More info</em>, then <em>Run anyway</em>. It installs into your own user folder, needs no administrator rights, and is removed from Settings → Apps like any other app.</p>
+    </details>
+    <details>
+      <summary>Does it work on macOS or Linux?</summary>
+      <p>Windows only for now. The code is plain Node.js, so a Mac version is possible later, and buyers would get it for free.</p>
+    </details>
+    <details>
+      <summary>Will it mess up my existing scrobbles?</summary>
+      <p>The importer only adds plays from before your first scrobble and never edits or deletes your real ones. The cleanup tool changes existing scrobbles, but only after you have seen and confirmed the list, and it only deletes a play while a matching one stays.</p>
+    </details>
+    <details>
+      <summary>What about Apple Music, YouTube Music and others?</summary>
+      <p>Spotify's export is read as it comes. For anything else, a CSV file with artist, track and the time of each play works: export it from your player, or write it in a spreadsheet.</p>
+    </details>
+    <details>
+      <summary>Can I add plays in the middle of my existing history?</summary>
+      <p>Not yet. The importer only adds plays from before your oldest scrobble, which keeps every check simple and safe. Plays in between are planned for a later update, which buyers get for free.</p>
+    </details>
+    <details>
+      <summary>Can I cancel Pro after the import?</summary>
+      <p>Yes. Imported scrobbles stay. Pro is only needed while importing or renaming.</p>
+    </details>
+  </section>
+
+  <section id="contact">
+    <h2>Questions</h2>
+    <p>Bugs in the free tools go to <a href="https://github.com/scrobblesfixation/scrobble-fix/issues">GitHub issues</a>. Questions about the importer, or anything else: <a href="mailto:scrobblesfixation.perish686@passinbox.com">scrobblesfixation.perish686@passinbox.com</a>.</p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    Not affiliated with, endorsed by or connected to Last.fm or Spotify. Their names are used only to say what this works with.
+    No tracking, no cookies on this page.
+  </div>
+</footer>
+
+</body>
+</html>

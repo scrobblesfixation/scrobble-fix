@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrobble Cleaner: remove duplicate plays from Last.fm, free</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<meta name="description" content="Free button for your browser that finds duplicate scrobbles in your Last.fm library and removes them safely. No download, no password, no account.">
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1d1c1a; --muted: #5f5b54; --line: #e4e0d8;
+    --card: #ffffff; --accent: #2f6f5e; --accent-soft: #e3efe9; --code: #f2efe8;
+    --warn: #8a5a12; --warn-soft: #f7ecd9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151614; --fg: #ecebe6; --muted: #a29e95; --line: #2c2d29;
+      --card: #1c1d1a; --accent: #7cc4ad; --accent-soft: #1f2f29; --code: #23241f;
+      --warn: #e2b36a; --warn-soft: #2e2618;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  code, pre { font: 0.9em/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; }
+  code { background: var(--code); padding: 0.1em 0.35em; border-radius: 4px; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto; margin: 12px 0; }
+  pre code { background: none; padding: 0; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 22px; }
+
+  header.top { border-bottom: 1px solid var(--line); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+  .brand { font-weight: 700; letter-spacing: -0.01em; color: var(--fg); text-decoration: none; }
+  nav a { margin-left: 18px; color: var(--muted); text-decoration: none; font-size: 15px; }
+  nav a:hover { color: var(--fg); }
+
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 600;
+    text-decoration: none; border: 1px solid var(--accent); font-size: 16px;
+  }
+  .btn.primary { background: var(--accent); color: var(--bg); }
+  .btn.ghost { color: var(--accent); }
+
+  section { padding: 44px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 26px; letter-spacing: -0.01em; margin: 0 0 16px; }
+  h3 { font-size: 18px; margin: 26px 0 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-top: 8px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; background: var(--card); }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); margin-bottom: 8px; }
+
+  ol.steps { padding-left: 0; list-style: none; counter-reset: s; margin: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding-left: 44px; margin: 0 0 24px; }
+  ol.steps > li::before {
+    content: counter(s); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  ol.steps h3 { margin: 0 0 4px; }
+  ol.steps p { margin: 0 0 6px; }
+
+  ul.plain { padding-left: 20px; margin: 8px 0; }
+  ul.plain li { margin: 4px 0; }
+  .note { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+  .note strong { color: var(--warn); }
+  details { border-bottom: 1px solid var(--line); padding: 12px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details p { margin: 8px 0 0; color: var(--muted); }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 14px; }
+
+  .brand { display: inline-flex; align-items: center; gap: 9px; } .brand img { width: 26px; height: 26px; }
+  .hero { padding: 48px 0 36px; } .hero h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.12; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .hero p.lead { font-size: 19px; color: var(--muted); margin: 0 0 24px; max-width: 640px; }
+  .get { border: 2px solid var(--accent); border-radius: 14px; background: var(--card); padding: 22px 24px; }
+  .get ol { list-style: none; margin: 0; padding: 0; counter-reset: g; }
+  .get li { counter-increment: g; position: relative; padding: 0 0 22px 46px; } .get li:last-child { padding-bottom: 0; }
+  .get li::before { content: counter(g); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--bg); font-weight: 700; display: grid; place-items: center; font-size: 15px; }
+  .get b.t { display: block; font-size: 18px; } .get p { margin: 4px 0 10px; }
+  .drag { cursor: grab; font-size: 18px; padding: 13px 22px; box-shadow: 0 6px 18px -6px rgba(0,0,0,.4); }
+  /* A drawing of a Chrome window: the hidden bar appears, then the button is dragged onto it. One loop is 10 s. */
+  .pic { --strip: #d3e3fd; --tool: #fff; --omni: #eef1f6; --cink: #3c4043; --cline: #dadce0; --cpage: #fbfaf7;
+    position: relative; height: 312px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--cpage); color: var(--cink); font: 13px/1.3 system-ui, "Segoe UI", sans-serif; margin: 14px 0 8px; user-select: none; box-shadow: 0 14px 34px -16px rgba(0,0,0,.5); }
+  @media (prefers-color-scheme: dark) { .pic { --strip: #1b2430; --tool: #2f3a4a; --omni: #1d2632; --cink: #e3e6ea; --cline: #46536a; --cpage: #151614; } }
+  .pic svg { flex: none; } .pic .tabs { height: 40px; background: var(--strip); display: flex; align-items: flex-end; padding-left: 14px; }
+  .pic .tab { display: flex; align-items: center; gap: 8px; height: 33px; padding: 0 12px; border-radius: 10px 10px 0 0; background: var(--tool); } .pic .tab img { width: 16px; height: 16px; }
+  .pic .plus { padding: 0 12px 8px; font-size: 18px; line-height: 1; } .pic .ctl { margin-left: auto; display: flex; gap: 20px; padding: 0 16px 11px 0; font-size: 12px; }
+  .pic .tool { height: 44px; background: var(--tool); display: flex; align-items: center; gap: 13px; padding: 0 14px; } .pic .omni { flex: 1; min-width: 0; background: var(--omni); border-radius: 99px; padding: 6px 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; justify-content: space-between; }
+  .pic .face { width: 20px; height: 20px; border-radius: 50%; background: #1a73e8; flex: none; }
+  .pic .marks { height: 36px; background: var(--tool); border-bottom: 1px solid var(--cline); display: flex; align-items: center; gap: 18px; padding: 0 16px; overflow: hidden; white-space: nowrap; animation: bar 10s infinite; }
+  .pic .marks span { display: flex; align-items: center; gap: 6px; } .pic .marks u { width: 14px; height: 14px; border-radius: 4px; background: #d93025; } .pic .marks u.m { background: #f9ab00; }
+  .pic .marks .new { animation: put 10s infinite; font-weight: 600; }
+  .pic .drag1 { position: absolute; left: 22px; top: 200px; background: var(--accent); color: var(--bg); font-weight: 600; font-size: 14px; border-radius: 8px; padding: 9px 15px; }
+  .pic .ghost { animation: carry 10s ease-in-out infinite; opacity: .9; } .pic .cur { position: absolute; left: 100px; top: 222px; width: 24px; height: 24px; animation: hand 10s ease-in-out infinite; }
+  .pic .cap { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; display: grid; place-items: center; background: var(--fg); color: var(--bg); font-size: 16px; font-weight: 600; text-align: center; }
+  .pic .cap span { grid-area: 1 / 1; opacity: 0; animation: c1 10s infinite; } .pic .cap span + span { animation-name: c2; } .pic .cap span + span + span { animation-name: c3; } .pic .cap kbd { color: var(--fg); }
+  @keyframes bar { 0%, 14% { height: 0; border-width: 0; box-shadow: none; } 18% { height: 36px; border-width: 1px; } 19%, 34% { box-shadow: inset 0 0 0 3px var(--accent); } 62% { box-shadow: inset 0 0 0 3px var(--accent); } 72%, 100% { height: 36px; border-width: 1px; box-shadow: none; } }
+  @keyframes put { 0%, 63% { opacity: 0; } 65%, 100% { opacity: 1; } }
+  @keyframes carry { 0%, 36% { transform: none; opacity: .9; } 60%, 63% { transform: translate(136px, -101px) scale(.85); opacity: .9; } 65%, 100% { transform: translate(136px, -101px) scale(.85); opacity: 0; } }
+  @keyframes hand { 0%, 20% { transform: translate(190px, 20px); } 30% { transform: none; } 33%, 36% { transform: scale(.85); } 60%, 63% { transform: translate(128px, -98px) scale(.85); } 66%, 80% { transform: translate(128px, -98px); } 100% { transform: translate(190px, 20px); } }
+  @keyframes c1 { 0%, 23% { opacity: 1; } 25%, 100% { opacity: 0; } } @keyframes c2 { 0%, 25% { opacity: 0; } 27%, 62% { opacity: 1; } 64%, 100% { opacity: 0; } } @keyframes c3 { 0%, 64% { opacity: 0; } 66%, 98% { opacity: 1; } 100% { opacity: 0; } }
+  @media (max-width: 600px) { .pic .hide { display: none !important; } .pic .cap { font-size: 14px; } }
+  /* Steps: done, now, or still to come (the script sets these; without it they all look the same). */
+  .get li { transition: opacity .3s; } .get li.todo { opacity: .5; } .get li.todo:hover, .get li.todo:focus-within { opacity: 1; }
+  .get li.todo::before, .get li.done::before { background: var(--accent-soft); color: var(--accent); } .get li.done::before { content: "\2713"; }
+  .get li.now::before { box-shadow: 0 0 0 5px var(--accent-soft); }
+  .get li .state { float: right; margin-left: 10px; font-size: 13px; font-weight: 600; border-radius: 99px; padding: 2px 11px; background: var(--accent-soft); color: var(--accent); } .get li.now .state { background: var(--accent); color: var(--bg); } .get li .state:empty { display: none; }
+  .get li.done .more { display: none; } .get li button.ok { font: 600 15px/1 system-ui, "Segoe UI", sans-serif; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--accent); background: none; color: var(--accent); cursor: pointer; }
+  .get li button.undo { display: none; font: inherit; font-size: 15px; background: none; border: 0; padding: 6px 0; color: var(--accent); text-decoration: underline; cursor: pointer; } .get li.done button.undo { display: inline; }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+  .ctrl button { font: 600 15px/1 system-ui, "Segoe UI", sans-serif; width: 48px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+  .ctrl button#play { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .ctrl input { flex: 1 1 150px; min-width: 0; height: 44px; accent-color: var(--accent); cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { #drop span { animation: none; } }
+  #drop { display: none; position: fixed; z-index: 9; top: 0; left: 0; right: 0; padding: 14px 16px 18px; text-align: center; background: var(--accent); color: var(--bg); font-size: 20px; font-weight: 700; pointer-events: none; }
+  #drop.on { display: block; } #drop span { display: inline-block; animation: up .8s ease-in-out infinite alternate; } @keyframes up { to { transform: translateY(-7px); } }
+  kbd { font: 0.85em ui-monospace, Consolas, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; background: var(--code); white-space: nowrap; }
+  #hint { display: none; } #hint.on { display: block; }
+  textarea { width: 100%; height: 84px; font: 13px ui-monospace, Consolas, monospace; background: var(--code); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  @media (max-width: 600px) { body { font-size: 16px; } header.top .wrap { height: auto; flex-wrap: wrap; padding-top: 12px; padding-bottom: 10px; } header.top nav { width: 100%; } nav a { margin: 0 16px 0 0; } .get { padding: 18px 16px; } section { padding: 32px 0; } }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="./"><img src="logo.svg" alt="">scrobblesfixation</a>
+  <nav><a href="./">Importer</a><a href="demo.html">Demo</a><a href="https://github.com/scrobblesfixation/scrobble-fix">Source code</a></nav>
+</div></header>
+<div id="drop" aria-hidden="true"><span>&#8593; Drop it on the bookmarks bar, right above this &#8593;</span></div>
+<main class="wrap">
+  <div class="hero">
+    <h1>Remove duplicate plays from your Last.fm library</h1>
+    <p class="lead">Did two apps scrobble the same songs? The free Scrobble Cleaner finds the copies, shows them to you and deletes them. One original always stays. Nothing to download, and your password stays with Last.fm.</p>
+    <p style="margin:-8px 0 24px"><strong>Deleting duplicates works with any Last.fm account.</strong> Fixing artist names and spelling needs Last.fm Pro, because Last.fm only lets Pro users rename plays.</p>
+    <div class="get">
+      <b class="t">This is how it works</b>
+      <div class="pic" role="img" aria-label="Animation of a Chrome window. Ctrl, Shift and B are pressed and the bookmarks bar appears under the address field. The Scrobble Cleaner button is dragged from the page up onto that bar and stays there.">
+        <div class="tabs"><div class="tab"><img src="logo.svg" alt="">Scrobble Cleaner <span>&#10005;</span></div><span class="plus">+</span><span class="ctl hide"><i>&#8211;</i><i>&#9633;</i><i>&#10005;</i></span></div>
+        <div class="tool"><span>&#8592;</span><span class="hide">&#8594;</span><span>&#8635;</span><div class="omni"><span>scrobblesfixation.github.io</span><span>&#9734;</span></div><span class="face"></span><span>&#8942;</span></div>
+        <div class="marks"><span><u></u>News</span><span><u class="m"></u>Mail</span><span class="new"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="2.8" ry="6.5"/><path d="M1.5 8h13"/></svg>&#129529; Scrobble Cleaner</span></div>
+        <span class="drag1" style="opacity:.35">&#129529; Scrobble Cleaner</span><span class="drag1 ghost">&#129529; Scrobble Cleaner</span>
+        <svg class="cur" viewBox="0 0 24 24"><path d="M5 2l14 11-6.5 1 3.5 7-3 1.5-3.5-7L5 20z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg>
+        <div class="cap"><span>1. Press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>: a bar appears</span><span>2. Hold the button and pull it up to that bar</span><span>3. Let go. It stays there!</span></div>
+      </div>
+      <div class="ctrl"><button type="button" id="back" aria-label="Previous step" title="Previous step"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button><button type="button" id="play" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><button type="button" id="next" aria-label="Next step" title="Next step"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg></button><input type="range" id="seek" min="0" max="9900" step="50" value="0" aria-label="Position in the animation"></div>
+      <p class="muted" style="margin:0 0 22px;color:var(--muted);font-size:15px">Now you, with the real button in step 2:</p>
+      <ol>
+        <li><span class="state"></span><b class="t">Show your bookmarks bar</b>
+          <div class="more"><p>Look at the top of your browser. Is there a strip with bookmarks between the address field and this page? If not, it is hidden: press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd> (on a Mac <kbd>&#8984;</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd>).</p><button type="button" class="ok" hidden>I can see the bar</button></div><button type="button" class="undo">Show this step again</button></li>
+        <li><span class="state"></span><b class="t">Drag the green button onto that bar</b>
+          <div class="more">
+          <p>Press the left mouse button on it and hold it down. Move up to the bookmarks bar, then let go.</p>
+          <p><strong>This is the real one, drag it now:</strong></p>
+          <a class="btn primary drag" id="button" href="javascript:(()=&gt;{const s=document.createElement('script');s.src='https://scrobblesfixation.github.io/scrobble-fix/cleaner.js?'+Date.now();s.onerror=()=&gt;alert('The cleaner could not be loaded. Check your internet connection or ad blocker and try again.');document.head.append(s)})()">&#129529; Scrobble Cleaner</a>
+          <div class="note" id="hint" role="status"></div>
+          <p style="margin-top:12px;font-size:15px">Dragging doesn't work? <a href="#byhand" id="toHand">Add it by hand instead</a>.</p>
+          <button type="button" class="ok" hidden>It is in the bar</button></div><button type="button" class="undo">It is not there? Show this step again</button></li>
+        <li><span class="state"></span><b class="t">Open Last.fm and log in</b>
+          <div class="more"><p>It opens in a new tab. Log in there as usual, if you aren't already.</p>
+          <a class="btn primary" id="lastfm" href="https://www.last.fm/" target="_blank" rel="noopener">Open Last.fm</a></div><button type="button" class="undo">Open it again</button></li>
+        <li><span class="state"></span><b class="t">On Last.fm, click "&#129529; Scrobble Cleaner" in your bookmarks bar</b>
+          <p>The cleaner opens on top of Last.fm. It first only looks; you decide what happens next. Nothing happens? Make sure the Last.fm tab is in front.</p></li>
+      </ol>
+    </div>
+    <p style="margin-top:22px">Want to see it first? <a href="demo.html"><strong>Try the demo</strong></a>: the same tool with made-up plays, no account needed.</p>
+  </div>
+
+  <section>
+    <h2>What it can fix</h2>
+    <div class="grid">
+      <div class="card"><span class="tag">Any account, no Pro needed</span><h3>Duplicates</h3><p>The same song saved twice within a minute, also when one copy says "Dolly Parton" and the other "Dolly Parton, Kenny Rogers".</p></div>
+      <div class="card"><span class="tag">Needs Last.fm Pro</span><h3>Several artists in one name</h3><p>"Dolly Parton, Kenny Rogers" becomes "Dolly Parton", so the plays count for the right artist. You choose which names.</p></div>
+      <div class="card"><span class="tag">Needs Last.fm Pro</span><h3>Spelling</h3><p>The same artist or song written with different capitals, accents or spaces gets one spelling.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Your history is safe</h2>
+    <ul class="plain">
+      <li><strong>There is no "delete everything".</strong> A play can only be deleted while a matching play stays. If the list breaks that rule anywhere, nothing runs.</li>
+      <li><strong>You see it first.</strong> Scanning only reads. You can untick any entry, and you save the list before anything changes.</li>
+      <li><strong>It starts small.</strong> It suggests 10 plays first, so you can look at your library before the rest.</li>
+      <li><strong>It checks its own work.</strong> It reads your library again as it goes. If a play that should have stayed is missing, it stops.</li>
+      <li><strong>Close it whenever you like.</strong> It remembers where it was and goes on from there.</li>
+    </ul>
+    <div class="note"><strong>Deleted plays can't be brought back.</strong> Last.fm has no undo. Please look through the list before you start. This tool is unofficial and you use it at your own risk.</div>
+  </section>
+
+  <section>
+    <h2>Questions</h2>
+    <details><summary>How long does it take?</summary><p>Reading takes about 20 minutes for 20,000 plays, and deleting about 3 seconds for each play. It works slowly on purpose, because Last.fm blocks faster visitors. Keep the tab open; you can use other tabs meanwhile.</p></details>
+    <details><summary>I play short songs on repeat. Are those duplicates?</summary><p>Songs longer than a minute are never mistaken for duplicates. For shorter ones, choose 30 or 10 seconds in the "What should I fix?" step, or untick them in the list.</p></details>
+    <details><summary>Do I need Last.fm Pro?</summary><p>Not for deleting duplicates. Fixing several artists in one name and fixing spelling both rename plays, and Last.fm only offers that to Pro users. The cleaner itself is free either way.</p></details>
+    <details><summary>Does it work on my phone?</summary><p>No, use a computer with Chrome, Edge, Firefox or another current browser.</p></details>
+    <details><summary>Does anyone see my data or my password?</summary><p>No. The cleaner runs inside your browser and only talks to last.fm. The code is <a href="https://github.com/scrobblesfixation/scrobble-fix/blob/main/docs/cleaner.js">open for everyone to read</a>.</p></details>
+    <details id="byhand"><summary>I can't drag the button</summary><p>1. Press Copy below. 2. Right-click an empty spot on the bookmarks bar and choose <em>Add page</em> (Firefox: <em>Add Bookmark</em>). 3. Type &#129529; Scrobble Cleaner as the name, delete what is in the address field and paste. 4. Save.</p><textarea id="code" readonly aria-label="Bookmark address"></textarea><p><button class="btn ghost" id="copy" style="background:none;cursor:pointer">Copy</button></p></details>
+    <details><summary>How do I remove it?</summary><p>Right-click the button in your bookmarks bar and choose Delete. Nothing was installed.</p></details>
+    <details><summary>Can I use it with Python and a Spotify export?</summary><p>Yes, there is a second, more technical version that also compares your library with your Spotify history. It is described in the <a href="https://github.com/scrobblesfixation/scrobble-fix#readme">README</a>.</p></details>
+  </section>
+</main>
+<footer><div class="wrap">Not affiliated with, endorsed by or connected to Last.fm or Spotify. No tracking, no cookies on this page.</div></footer>
+<script>
+  const button = document.getElementById("button"), code = document.getElementById("code"), copy = document.getElementById("copy");
+  const hint = document.getElementById("hint"), drop = document.getElementById("drop"), hand = document.getElementById("byhand");
+  const say = (html) => { hint.innerHTML = html; hint.classList.add("on"); };
+  button.addEventListener("click", (e) => { e.preventDefault(); say("<strong>Don't click it here, drag it.</strong> Hold the left mouse button down on it, move up to the bookmarks bar and let go."); });
+  button.addEventListener("dragstart", () => drop.classList.add("on"));
+  button.addEventListener("dragend", (e) => {
+    drop.classList.remove("on");
+    // Let go above the page, where the bar is: most likely it worked.
+    if (e.screenY > 0 && e.screenY < screenY + outerHeight - innerHeight) goTo(2);
+    else say("<strong>Almost.</strong> Let go a little higher, on the strip above this page. Is it there already? Then press \u201cIt is in the bar\u201d.");
+  });
+  document.getElementById("toHand").addEventListener("click", () => (hand.open = true));
+  // Which step are you on? Kept for this tab only.
+  const steps = [...document.querySelectorAll(".get ol > li")];
+  let at = 0;
+  try { at = Math.min(3, Number(sessionStorage.getItem("step")) || 0); } catch {}
+  const goTo = (n) => {
+    at = n;
+    try { sessionStorage.setItem("step", n); } catch {}
+    steps.forEach((li, i) => {
+      li.className = i < at ? "done" : i === at ? "now" : "todo";
+      li.querySelector(".state").textContent = i < at ? "Done" : i === at ? "Now" : "";
+      if (i === at) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+      const ok = li.querySelector(".ok");
+      if (ok) ok.hidden = i !== at;
+    });
+  };
+  steps.forEach((li, i) => {
+    li.querySelector(".ok")?.addEventListener("click", () => goTo(i + 1));
+    li.querySelector(".undo")?.addEventListener("click", () => goTo(i));
+  });
+  document.getElementById("lastfm").addEventListener("click", () => goTo(3));
+  // The bar takes a strip off the page while the window keeps its size: that is how step 1 is noticed.
+  let size = [outerWidth, outerHeight, innerHeight, devicePixelRatio];
+  addEventListener("resize", () => {
+    const next = [outerWidth, outerHeight, innerHeight, devicePixelRatio], less = (size[2] - next[2]);
+    if (at === 0 && size[0] === next[0] && size[1] === next[1] && size[3] === next[3] && less >= 20 && less <= 60) goTo(1);
+    size = next;
+  });
+  goTo(at);
+  // The animation as a small video: pause, one step back or on, or drag the slider.
+  const film = document.querySelector(".pic").getAnimations({ subtree: true }), play = document.getElementById("play"), seek = document.getElementById("seek");
+  const LENGTH = 10000, STEPS = [1000, 4800, 7500]; // where each of the three steps is best seen
+  let running = true;
+  const time = () => (film[0] ? Number(film[0].currentTime) % LENGTH : 0);
+  const run = (on) => { running = on; film.forEach((a) => (on ? a.play() : a.pause())); play.title = on ? "Pause" : "Play"; play.setAttribute("aria-label", play.title);
+    play.querySelector("path").setAttribute("d", on ? "M6 5h4v14H6zM14 5h4v14h-4z" : "M7 4v16l13-8z"); };
+  const show = (ms) => { run(false); film.forEach((a) => (a.currentTime = ms)); seek.value = ms; };
+  play.addEventListener("click", () => run(!running));
+  seek.addEventListener("input", () => show(Number(seek.value)));
+  document.getElementById("next").addEventListener("click", () => show(STEPS.find((s) => s > time() + 50) ?? STEPS[0]));
+  document.getElementById("back").addEventListener("click", () => show([...STEPS].reverse().find((s) => s < time() - 50) ?? STEPS[2]));
+  (function follow() { if (running) seek.value = time(); requestAnimationFrame(follow); })();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) show(STEPS[0]);
+  code.value = button.getAttribute("href");
+  copy.addEventListener("click", () => { code.select(); navigator.clipboard.writeText(code.value).then(() => (copy.textContent = "Copied")).catch(() => document.execCommand("copy")); });
+</script>
+</body>
+</html>
